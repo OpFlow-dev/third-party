@@ -5,7 +5,6 @@ package:
 source:
   git_url: https://github.com/ddemidov/amgcl.git
   git_rev: 1.4.5
-  git_depth: 1
   git_submodules: false
 
 build:
