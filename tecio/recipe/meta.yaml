@@ -1,0 +1,112 @@
+{% set mpich_version = "4.3.2" %}
+{% set openmpi_version = "5.0.8" %}
+
+package:
+  name: tecio
+  version: 2025r2
+
+source:
+  git_url: https://github.com/Izumiko/tecio.git
+  git_rev: 2025r2
+  git_depth: 1
+  patches:
+    - patches/0001-teciosrc-install-rules-and-cmake-config.patch
+    - patches/0002-teciompisrc-install-rules-and-cmake-config.patch
+
+build:
+  number: 1
+  skip: true  # [win]
+
+outputs:
+  - name: tecio
+    files:
+      - bin/szcombine
+      - include/tecio/*
+      - lib/libtecio.a
+      - lib/cmake/tecio/*
+    build:
+      run_exports:
+        - {{ pin_subpackage('tecio', max_pin='x.x') }}
+    script: build_tecio.sh
+    requirements:
+      build:
+        - {{ compiler('c') }}
+        - {{ compiler('cxx') }}
+        - cmake >=3.10
+        - make  # [unix]
+      host:
+        - boost-cpp >=1.69.0
+      run:
+        - boost-cpp >=1.69.0
+    test:
+      requires:
+        - cmake >=3.10
+      commands:
+        - test -f "${PREFIX}/lib/libtecio.a"  # [unix]
+        - test -f "${PREFIX}/include/tecio/TECIO.h"  # [unix]
+        - test -f "${PREFIX}/lib/cmake/tecio/tecioConfig.cmake"  # [unix]
+        - |
+          TEST_DIR="$(mktemp -d)/tecio-find-test"
+          mkdir -p "$TEST_DIR"
+          printf '%s\n' \
+            'cmake_minimum_required(VERSION 3.10)' \
+            'project(tecio_find_package_test LANGUAGES CXX)' \
+            'find_package(tecio CONFIG REQUIRED)' > "$TEST_DIR/CMakeLists.txt"
+          cmake -S "$TEST_DIR" -B "$TEST_DIR/build" -DCMAKE_PREFIX_PATH="$PREFIX"
+
+  - name: tecio-mpi
+    files:
+      - include/tecio/*MPI*.h
+      - include/tecio/SimpleVector.h
+      - include/tecio/mpiDatatype.h
+      - lib/libteciompi.a
+      - lib/cmake/teciompi/*
+    build:
+      string: mpi_{{ mpi }}_h{{ PKG_HASH }}_{{ PKG_BUILDNUM }}
+    script: build_tecio_mpi.sh
+    requirements:
+      build:
+        - {{ compiler('c') }}
+        - {{ compiler('cxx') }}
+        - cmake >=3.10
+        - make  # [unix]
+      host:
+        - boost-cpp >=1.69.0
+        {% if mpi == "openmpi" %}
+        - openmpi {{ openmpi_version }}
+        {% elif mpi == "mpich" %}
+        - mpich {{ mpich_version }}
+        {% endif %}
+        - mpi4py
+      run:
+        - boost-cpp >=1.69.0
+        {% if mpi == "openmpi" %}
+        - {{ pin_compatible('openmpi', max_pin='x.x') }}
+        {% elif mpi == "mpich" %}
+        - {{ pin_compatible('mpich', max_pin='x.x') }}
+        {% endif %}
+        - {{ pin_subpackage('tecio', exact=True) }}
+    test:
+      requires:
+        - cmake >=3.10
+      commands:
+        - test -f "${PREFIX}/lib/libteciompi.a"  # [unix]
+        - test -f "${PREFIX}/include/tecio/TecioMPI.h"  # [unix]
+        - test -f "${PREFIX}/lib/cmake/teciompi/teciompiConfig.cmake"  # [unix]
+        - |
+          TEST_DIR="$(mktemp -d)/teciompi-find-test"
+          mkdir -p "$TEST_DIR"
+          printf '%s\n' \
+            'cmake_minimum_required(VERSION 3.10)' \
+            'project(teciompi_find_package_test LANGUAGES CXX)' \
+            'find_package(teciompi CONFIG REQUIRED)' > "$TEST_DIR/CMakeLists.txt"
+          cmake -S "$TEST_DIR" -B "$TEST_DIR/build" -DCMAKE_PREFIX_PATH="$PREFIX"
+
+about:
+  home: https://github.com/Izumiko/tecio
+  license: Proprietary (Redistributable)
+  license_file: teciosrc/tecio_license_agreement.txt
+  summary: TecIO is a library for writing Tecplot data files (.plt and .szplt formats).
+  description: |
+    TecIO is a library for writing Tecplot binary data files (.plt and .szplt formats).
+    This recipe provides the sequential TecIO static library and the MPI-parallel TecIO library.

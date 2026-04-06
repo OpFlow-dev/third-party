@@ -1,0 +1,70 @@
+name: hypre CI
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/hypre-ci.yml
+      - hypre/recipe/**
+  push:
+    branches:
+      - master
+      - main
+    paths:
+      - .github/workflows/hypre-ci.yml
+      - hypre/recipe/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hypre-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build (${{ matrix.os }} | mpi=${{ matrix.mpi }}, openmp=${{ matrix.openmp }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - macos-latest
+        mpi:
+          - nompi
+          - openmpi
+          - mpich
+        openmp:
+          - on
+          - off
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Setup Miniconda
+        uses: conda-incubator/setup-miniconda@v3.3.0
+        with:
+          auto-activate: true
+          activate-environment: base
+          channels: conda-forge
+          channel-priority: strict
+          conda-remove-defaults: "true"
+          miniconda-version: py311_25.11.1-1
+
+      - name: Install conda-build
+        shell: bash -el {0}
+        run: conda install -y conda-build=26.1.0
+
+      - name: Build package variant
+        shell: bash -el {0}
+        run: |
+          set -euo pipefail
+          variant_json=$(printf '{"mpi":["%s"],"openmp":["%s"]}' "${{ matrix.mpi }}" "${{ matrix.openmp }}")
+          conda build hypre/recipe \
+            -m hypre/recipe/conda_build_config.yaml \
+            --variants "${variant_json}" \
+            --channel conda-forge \
+            --override-channels \
+            --output-folder "${{ runner.temp }}/conda-bld"

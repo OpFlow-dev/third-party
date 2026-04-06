@@ -1,0 +1,83 @@
+--- a/teciompisrc/CMakeLists.txt
++++ b/teciompisrc/CMakeLists.txt
+@@ -32,6 +32,8 @@
+ endif()
+ 
+ set (CMAKE_CXX_STANDARD 14)
++set(CMAKE_CXX_EXTENSIONS OFF)
++set(CMAKE_CXX_STANDARD_REQUIRED ON)
+ IF (WIN32)
+     # C++20 and newer has conforming C++, "/permissive-", as the default. Until C++20 is updated,
+     # enable conforming C++ by disabling permissive mode.
+@@ -49,3 +51,49 @@
+ add_executable(szcombine "szcombine.cpp")
+ target_link_libraries(szcombine teciompi ${MPI_LIBRARIES})
+ 
++set_target_properties(teciompi PROPERTIES LINKER_LANGUAGE CXX)
++set_target_properties(szcombine PROPERTIES LINKER_LANGUAGE CXX)
++
++include(GNUInstallDirs)
++include(CMakePackageConfigHelpers)
++
++install(
++    TARGETS teciompi
++    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
++    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
++    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
++)
++
++set(TECIOMPI_HEADERS
++    DataSetWriterMPI.h
++    MPICommunicationCache.h
++    MPICommunicator.h
++    MPIError.h
++    MPIFileIOStream.h
++    MPIFileReader.h
++    MPIFileWriter.h
++    MPINonBlockingCommunicationCollection.h
++    MPIUtil.h
++    SZLFEPartitionedZoneWriterMPI.h
++    SZLOrderedPartitionedZoneWriterMPI.h
++    SimpleVector.h
++    TecioMPI.h
++    ZoneWriterFactoryMPI.h
++    mpiDatatype.h
++)
++install(FILES ${TECIOMPI_HEADERS} DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/tecio)
++
++write_basic_package_version_file(
++    "${CMAKE_CURRENT_BINARY_DIR}/teciompiConfigVersion.cmake"
++    VERSION 2025.2
++    COMPATIBILITY AnyNewerVersion
++)
++
++configure_package_config_file(
++    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/teciompiConfig.cmake.in"
++    "${CMAKE_CURRENT_BINARY_DIR}/teciompiConfig.cmake"
++    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/teciompi
++)
++
++install(FILES "${CMAKE_CURRENT_BINARY_DIR}/teciompiConfig.cmake" "${CMAKE_CURRENT_BINARY_DIR}/teciompiConfigVersion.cmake"
++        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/teciompi)
+--- /dev/null
++++ b/teciompisrc/cmake/teciompiConfig.cmake.in
+@@ -0,0 +1,19 @@
++@PACKAGE_INIT@
++
++include(CMakeFindDependencyMacro)
++find_dependency(Boost CONFIG)
++find_dependency(MPI)
++
++set(TECIOMPI_FOUND TRUE)
++set(TECIOMPI_INCLUDE_DIR "${PACKAGE_PREFIX_DIR}/include/tecio")
++set(TECIOMPI_LIBRARY "${PACKAGE_PREFIX_DIR}/lib/libteciompi.a")
++
++if(NOT TARGET tecio::teciompi)
++    add_library(tecio::teciompi STATIC IMPORTED)
++    set_target_properties(tecio::teciompi PROPERTIES
++        IMPORTED_LOCATION "${TECIOMPI_LIBRARY}"
++        INTERFACE_INCLUDE_DIRECTORIES "${TECIOMPI_INCLUDE_DIR}"
++        INTERFACE_LINK_LIBRARIES "MPI::MPI_CXX")
++endif()
++
++check_required_components(teciompi)

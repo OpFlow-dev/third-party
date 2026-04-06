@@ -1,0 +1,223 @@
+name: Release All
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-hypre:
+    name: release hypre (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Setup Miniconda
+        uses: conda-incubator/setup-miniconda@v3.3.0
+        with:
+          auto-activate: true
+          activate-environment: base
+          channels: conda-forge
+          channel-priority: strict
+          conda-remove-defaults: "true"
+          miniconda-version: py311_25.11.1-1
+
+      - name: Install build and upload tools
+        shell: bash -el {0}
+        run: conda install -y conda-build=26.1.0 anaconda-client=1.14.1
+
+      - name: Build all hypre variants
+        shell: bash -el {0}
+        run: |
+          set -euo pipefail
+          conda build hypre/recipe \
+            -m hypre/recipe/conda_build_config.yaml \
+            --channel conda-forge \
+            --override-channels \
+            --no-anaconda-upload \
+            --output-folder "${{ runner.temp }}/conda-bld"
+
+      - name: Upload hypre packages
+        shell: bash -el {0}
+        env:
+          ANACONDA_API_TOKEN: ${{ secrets.ANACONDA_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ANACONDA_API_TOKEN:-}" ]; then
+            echo "Missing ANACONDA_API_TOKEN secret."
+            exit 1
+          fi
+
+          pkg_files="$(
+            find "${{ runner.temp }}/conda-bld" -type f \
+              \( -name "hypre-*.conda" -o -name "hypre-*.tar.bz2" \) \
+              | sort
+          )"
+
+          if [ -z "${pkg_files}" ]; then
+            echo "No hypre packages were built."
+            exit 1
+          fi
+
+          printf '%s\n' "${pkg_files}"
+
+          while IFS= read -r pkg; do
+            [ -n "${pkg}" ] || continue
+            anaconda -t "${ANACONDA_API_TOKEN}" upload \
+              --user opflow-dev \
+              --label main \
+              --skip-existing \
+              "${pkg}"
+          done <<< "${pkg_files}"
+
+  release-amgcl:
+    name: release amgcl (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Setup Miniconda
+        uses: conda-incubator/setup-miniconda@v3.3.0
+        with:
+          auto-activate: true
+          activate-environment: base
+          channels: conda-forge
+          channel-priority: strict
+          conda-remove-defaults: "true"
+          miniconda-version: py311_25.11.1-1
+
+      - name: Install build and upload tools
+        shell: bash -el {0}
+        run: conda install -y conda-build=26.1.0 anaconda-client=1.14.1
+
+      - name: Build amgcl package
+        shell: bash -el {0}
+        run: |
+          set -euo pipefail
+          conda build amgcl/recipe \
+            --channel conda-forge \
+            --override-channels \
+            --no-anaconda-upload \
+            --output-folder "${{ runner.temp }}/conda-bld"
+
+      - name: Upload amgcl packages
+        shell: bash -el {0}
+        env:
+          ANACONDA_API_TOKEN: ${{ secrets.ANACONDA_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ANACONDA_API_TOKEN:-}" ]; then
+            echo "Missing ANACONDA_API_TOKEN secret."
+            exit 1
+          fi
+
+          pkg_files="$(
+            find "${{ runner.temp }}/conda-bld" -type f \
+              \( -name "amgcl-*.conda" -o -name "amgcl-*.tar.bz2" \) \
+              | sort
+          )"
+
+          if [ -z "${pkg_files}" ]; then
+            echo "No amgcl packages were built."
+            exit 1
+          fi
+
+          printf '%s\n' "${pkg_files}"
+
+          while IFS= read -r pkg; do
+            [ -n "${pkg}" ] || continue
+            anaconda -t "${ANACONDA_API_TOKEN}" upload \
+              --user opflow-dev \
+              --label main \
+              --skip-existing \
+              "${pkg}"
+          done <<< "${pkg_files}"
+
+  release-tecio:
+    name: release tecio (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Setup Miniconda
+        uses: conda-incubator/setup-miniconda@v3.3.0
+        with:
+          auto-activate: true
+          activate-environment: base
+          channels: conda-forge
+          channel-priority: strict
+          conda-remove-defaults: "true"
+          miniconda-version: py311_25.11.1-1
+
+      - name: Install build and upload tools
+        shell: bash -el {0}
+        run: conda install -y conda-build=26.1.0 anaconda-client=1.14.1
+
+      - name: Build tecio variants
+        shell: bash -el {0}
+        run: |
+          set -euo pipefail
+          conda build tecio/recipe \
+            -m tecio/recipe/conda_build_config.yaml \
+            --channel conda-forge \
+            --override-channels \
+            --no-anaconda-upload \
+            --output-folder "${{ runner.temp }}/conda-bld"
+
+      - name: Upload tecio packages
+        shell: bash -el {0}
+        env:
+          ANACONDA_API_TOKEN: ${{ secrets.ANACONDA_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ANACONDA_API_TOKEN:-}" ]; then
+            echo "Missing ANACONDA_API_TOKEN secret."
+            exit 1
+          fi
+
+          pkg_files="$(
+            find "${{ runner.temp }}/conda-bld" -type f \
+              \( -name "tecio-*.conda" -o -name "tecio-*.tar.bz2" -o -name "tecio-mpi-*.conda" -o -name "tecio-mpi-*.tar.bz2" \) \
+              | sort
+          )"
+
+          if [ -z "${pkg_files}" ]; then
+            echo "No tecio packages were built."
+            exit 1
+          fi
+
+          printf '%s\n' "${pkg_files}"
+
+          while IFS= read -r pkg; do
+            [ -n "${pkg}" ] || continue
+            anaconda -t "${ANACONDA_API_TOKEN}" upload \
+              --user opflow-dev \
+              --label main \
+              --skip-existing \
+              "${pkg}"
+          done <<< "${pkg_files}"

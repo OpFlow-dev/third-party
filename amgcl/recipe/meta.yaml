@@ -1,0 +1,48 @@
+package:
+  name: amgcl
+  version: 1.4.5
+
+source:
+  git_url: https://github.com/ddemidov/amgcl.git
+  git_rev: 1.4.5
+  git_depth: 1
+  git_submodules: false
+
+build:
+  number: 0
+  skip: true  # [win]
+
+requirements:
+  build:
+    - {{ compiler('c') }}
+    - {{ compiler('cxx') }}
+    - cmake >=3.18,<4
+    - make  # [unix]
+  host:
+    - boost-cpp
+  run:
+    - boost-cpp
+
+test:
+  requires:
+    - cmake >=3.18,<4
+  commands:
+    - test -f "$PREFIX/share/amgcl/cmake/amgcl-config.cmake"
+    - test -f "$PREFIX/include/amgcl/amg.hpp"
+    - |
+      TEST_DIR="$(mktemp -d)/amgcl-find-test"
+      mkdir -p "$TEST_DIR"
+      printf '%s\n' \
+        'cmake_minimum_required(VERSION 3.5)' \
+        'project(amgcl_find_package_test LANGUAGES CXX)' \
+        'find_package(amgcl REQUIRED)' > "$TEST_DIR/CMakeLists.txt"
+      cmake -S "$TEST_DIR" -B "$TEST_DIR/build" -DCMAKE_PREFIX_PATH="$PREFIX"
+
+about:
+  home: https://github.com/ddemidov/amgcl
+  license: MIT
+  license_file: LICENSE.md
+  summary: AMGCL is a header-only C++ library for solving sparse linear systems.
+  description: |
+    C++ library for Algebraic Multigrid with CMake package exports.
+    This recipe installs headers and CMake package configuration.

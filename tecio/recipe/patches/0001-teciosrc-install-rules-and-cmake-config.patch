@@ -1,0 +1,65 @@
+--- a/teciosrc/CMakeLists.txt
++++ b/teciosrc/CMakeLists.txt
+@@ -20,6 +20,8 @@ else ()
+ include_directories(.)
+ 
+ set (CMAKE_CXX_STANDARD 14)
++set(CMAKE_CXX_EXTENSIONS OFF)
++set(CMAKE_CXX_STANDARD_REQUIRED ON)
+ IF (WIN32)
+     # C++20 and newer has conforming C++, "/permissive-", as the default. Until C++20 is updated,
+     # enable conforming C++ by disabling permissive mode.
+@@ -40,3 +42,31 @@ endif ()
+ # Had to add this so building tecio care package within loci-chem works...
+ set_target_properties(tecio PROPERTIES LINKER_LANGUAGE CXX)
+ set_target_properties(szcombine PROPERTIES LINKER_LANGUAGE CXX)
++
++include(GNUInstallDirs)
++include(CMakePackageConfigHelpers)
++
++install(
++    TARGETS tecio szcombine
++    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
++    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
++    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
++)
++
++file(GLOB TECIO_HEADERS "*.h" "*.hpp" "*.inc")
++install(FILES ${TECIO_HEADERS} DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/tecio)
++
++write_basic_package_version_file(
++    "${CMAKE_CURRENT_BINARY_DIR}/tecioConfigVersion.cmake"
++    VERSION 2025.2
++    COMPATIBILITY AnyNewerVersion
++)
++
++configure_package_config_file(
++    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/tecioConfig.cmake.in"
++    "${CMAKE_CURRENT_BINARY_DIR}/tecioConfig.cmake"
++    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/tecio
++)
++
++install(FILES "${CMAKE_CURRENT_BINARY_DIR}/tecioConfig.cmake" "${CMAKE_CURRENT_BINARY_DIR}/tecioConfigVersion.cmake"
++        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/tecio)
+--- /dev/null
++++ b/teciosrc/cmake/tecioConfig.cmake.in
+@@ -0,0 +1,18 @@
++@PACKAGE_INIT@
++
++include(CMakeFindDependencyMacro)
++find_dependency(Boost CONFIG)
++find_dependency(Threads)
++
++set(TECIO_FOUND TRUE)
++set(TECIO_INCLUDE_DIR "${PACKAGE_PREFIX_DIR}/include/tecio")
++set(TECIO_LIBRARY "${PACKAGE_PREFIX_DIR}/lib/libtecio.a")
++
++if(NOT TARGET tecio::tecio)
++    add_library(tecio::tecio STATIC IMPORTED)
++    set_target_properties(tecio::tecio PROPERTIES
++        IMPORTED_LOCATION "${TECIO_LIBRARY}"
++        INTERFACE_INCLUDE_DIRECTORIES "${TECIO_INCLUDE_DIR}"
++        INTERFACE_LINK_LIBRARIES "Threads::Threads")
++endif()
++
++check_required_components(tecio)

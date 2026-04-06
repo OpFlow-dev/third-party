@@ -1,0 +1,60 @@
+name: amgcl CI
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/amgcl-ci.yml
+      - amgcl/recipe/**
+  push:
+    branches:
+      - master
+      - main
+    paths:
+      - .github/workflows/amgcl-ci.yml
+      - amgcl/recipe/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: amgcl-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+
+      - name: Setup Miniconda
+        uses: conda-incubator/setup-miniconda@v3.3.0
+        with:
+          auto-activate: true
+          activate-environment: base
+          channels: conda-forge
+          channel-priority: strict
+          conda-remove-defaults: "true"
+          miniconda-version: py311_25.11.1-1
+
+      - name: Install conda-build
+        shell: bash -el {0}
+        run: conda install -y conda-build=26.1.0
+
+      - name: Build package
+        shell: bash -el {0}
+        run: |
+          set -euo pipefail
+          conda build amgcl/recipe \
+            --channel conda-forge \
+            --override-channels \
+            --output-folder "${{ runner.temp }}/conda-bld"

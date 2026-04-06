@@ -1,0 +1,57 @@
+{% set enable_mpi = "ON" if mpi != "nompi" else "OFF" %}
+{% set enable_openmp = "ON" if openmp == "on" else "OFF" %}
+{% set mpich_version = "4.3.2" %}
+{% set openmpi_version = "5.0.8" %}
+
+package:
+  name: hypre
+  version: 3.0.0
+
+source:
+  git_url: https://github.com/hypre-space/hypre.git
+  git_rev: v3.0.0
+  git_depth: 1
+
+build:
+  number: 1
+  string: mpi_{{ mpi }}_openmp_{{ openmp }}_h{{ PKG_HASH }}_{{ PKG_BUILDNUM }}
+  skip: true  # [win]
+  script: bash "${RECIPE_DIR}/build_hypre.sh" "{{ enable_mpi }}" "{{ enable_openmp }}"
+
+requirements:
+  build:
+    - {{ compiler("c") }}
+    - {{ compiler("cxx") }}
+    - cmake
+    - make
+  host:
+    {% if mpi == "openmpi" %}
+    - openmpi {{ openmpi_version }}
+    {% elif mpi == "mpich" %}
+    - mpich {{ mpich_version }}
+    {% endif %}
+    {% if openmp == "on" %}
+    - llvm-openmp  # [osx]
+    {% endif %}
+  run:
+    {% if mpi == "openmpi" %}
+    - {{ pin_compatible("openmpi", max_pin="x.x") }}
+    {% elif mpi == "mpich" %}
+    - {{ pin_compatible("mpich", max_pin="x.x") }}
+    {% endif %}
+    {% if openmp == "on" %}
+    - llvm-openmp  # [osx]
+    {% endif %}
+
+about:
+  home: https://github.com/hypre-space/hypre
+  license: Apache-2.0
+  license_file: LICENSE-APACHE
+  summary: >
+    HYPRE sparse linear solver library with configurable MPI and OpenMP builds.
+
+test:
+  commands:
+    - test -f "${PREFIX}/include/HYPRE.h"
+    - test -f "${PREFIX}/lib/libHYPRE.so"  # [linux]
+    - test -f "${PREFIX}/lib/libHYPRE.dylib"  # [osx]
