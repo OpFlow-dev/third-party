@@ -1,0 +1,78 @@
+name: Delete Conda Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      package_name:
+        description: Conda package name to delete from opflow-dev
+        required: true
+        type: string
+      package_version:
+        description: Conda package version to delete from opflow-dev
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: delete-conda-release-${{ inputs.package_name }}-${{ inputs.package_version }}
+  cancel-in-progress: false
+
+jobs:
+  delete-release:
+    name: delete ${{ inputs.package_name }} ${{ inputs.package_version }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+
+      - name: Setup Miniconda
+        uses: conda-incubator/setup-miniconda@v3.3.0
+        with:
+          auto-activate: true
+          activate-environment: base
+          channels: conda-forge
+          channel-priority: strict
+          conda-remove-defaults: "true"
+          miniconda-version: py311_25.11.1-1
+
+      - name: Install anaconda-client
+        shell: bash -el {0}
+        run: conda install -y anaconda-client=1.14.1
+
+      - name: Delete conda release
+        shell: bash -el {0}
+        env:
+          ANACONDA_API_TOKEN: ${{ secrets.ANACONDA_API_TOKEN }}
+          PACKAGE_NAME_INPUT: ${{ inputs.package_name }}
+          PACKAGE_VERSION_INPUT: ${{ inputs.package_version }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${ANACONDA_API_TOKEN:-}" ]; then
+            echo "Missing ANACONDA_API_TOKEN secret."
+            exit 1
+          fi
+
+          package_name="$(printf '%s' "${PACKAGE_NAME_INPUT}" | xargs)"
+          package_version="$(printf '%s' "${PACKAGE_VERSION_INPUT}" | xargs)"
+
+          if [ -z "${package_name}" ] || [ -z "${package_version}" ]; then
+            echo "package_name and package_version must be non-empty."
+            exit 1
+          fi
+
+          if [[ "${package_name}" == */* ]] || [[ "${package_version}" == */* ]]; then
+            echo "package_name and package_version must not contain '/'."
+            exit 1
+          fi
+
+          package_spec="opflow-dev/${package_name}/${package_version}"
+
+          echo "Checking ${package_spec}"
+          anaconda -t "${ANACONDA_API_TOKEN}" show "${package_spec}"
+
+          echo "Deleting ${package_spec}"
+          anaconda -t "${ANACONDA_API_TOKEN}" remove -f "${package_spec}"
