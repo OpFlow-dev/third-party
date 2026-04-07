@@ -17,9 +17,6 @@ on:
 permissions:
   contents: read
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
-
 concurrency:
   group: tecio-ci-${{ github.ref }}
   cancel-in-progress: true
