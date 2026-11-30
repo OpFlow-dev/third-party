@@ -1,0 +1,76 @@
+name: macOS MPICH installed consumers
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/mpich-macos-diagnostic.yml
+      - diagnostics/mpich-macos/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    name: ARM64 MPICH (${{ matrix.scenario }})
+    runs-on: macos-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scenario: control
+            package: ""
+          - scenario: hypre
+            package: opflow-dev::hypre=3.0.0=mpi_mpich_openmp_off_h3cd5759_1
+          - scenario: tecio
+            package: opflow-dev::tecio-mpi=2025r2=mpi_mpich_h7f6484b_1
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v6.0.2
+      - name: Require ARM64 macOS
+        run: |
+          uname -a
+          test "$(uname -m)" = arm64
+      - uses: conda-incubator/setup-miniconda@v3.3.0
+        with:
+          architecture: arm64
+          miniconda-version: latest
+          auto-activate: true
+          activate-environment: base
+      - name: Create isolated scenario environment
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+          CONSUMER_PACKAGE: ${{ matrix.package }}
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/mpich-${SCENARIO}/logs"
+          packages=(conda-forge::mpich=4.3.2=hb31c3fa_105 clang_osx-arm64 clangxx_osx-arm64 cmake ninja)
+          if [[ -n "$CONSUMER_PACKAGE" ]]; then
+            packages+=("$CONSUMER_PACKAGE")
+          fi
+          conda create --yes --prefix "${RUNNER_TEMP}/env-${SCENARIO}" \
+            --override-channels --channel opflow-dev --channel conda-forge \
+            --strict-channel-priority "${packages[@]}" \
+            2>&1 | tee "${RUNNER_TEMP}/mpich-${SCENARIO}/logs/create.log"
+      - name: Build and run two ranks
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          set -euo pipefail
+          conda activate "${RUNNER_TEMP}/env-${SCENARIO}"
+          bash diagnostics/mpich-macos/run.sh "$SCENARIO" "${RUNNER_TEMP}/mpich-${SCENARIO}"
+      - name: Upload raw diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mpich-macos-arm64-${{ matrix.scenario }}
+          path: |
+            ${{ runner.temp }}/mpich-${{ matrix.scenario }}/logs/
+            ${{ runner.temp }}/mpich-${{ matrix.scenario }}/Testing/
+            ${{ runner.temp }}/mpich-${{ matrix.scenario }}/CMakeCache.txt
+            ${{ runner.temp }}/mpich-${{ matrix.scenario }}/CMakeFiles/CMakeConfigureLog.yaml
+            ${{ runner.temp }}/mpich-${{ matrix.scenario }}/*.szplt
+          if-no-files-found: warn
