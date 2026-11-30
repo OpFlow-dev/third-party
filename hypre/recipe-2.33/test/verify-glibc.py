@@ -33,10 +33,11 @@ def verify(archive):
     dependencies = [MatchSpec(dependency) for dependency in index["depends"]]
     glibc = [spec.get_raw_value("version") for spec in dependencies if spec.name == "__glibc"]
     baseline = ".".join(map(str, BASELINE))
+    expected = f">={baseline},<3.0.a0"
     print(f"{archive}: highest import {symbol}@GLIBC_{version}, __glibc {glibc}")
-    compatible = tuple(map(int, version.split("."))) <= BASELINE and glibc == [f">={baseline}"]
+    compatible = tuple(map(int, version.split("."))) <= BASELINE and glibc == [expected]
     if not compatible:
-        print(f"Expected ELF imports through GLIBC_{baseline} and __glibc >={baseline}", file=sys.stderr)
+        print(f"Expected ELF imports through GLIBC_{baseline} and __glibc {expected}", file=sys.stderr)
     return compatible
 
 
