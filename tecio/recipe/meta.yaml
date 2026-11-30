@@ -16,6 +16,21 @@ build:
   number: 1
   skip: true  # [win]
 
+test:
+  requires:
+    - {{ compiler('cxx') }}
+    - cmake >=3.20
+    - make  # [unix]
+  files:
+    - tests/serial/*
+  commands:
+    - test -f "${PREFIX}/lib/libtecio.a"  # [unix]
+    - test -f "${PREFIX}/include/tecio/TECIO.h"  # [unix]
+    - test -f "${PREFIX}/lib/cmake/tecio/tecioConfig.cmake"  # [unix]
+    - cmake -S tests/serial -B serial-build -DCMAKE_PREFIX_PATH="${PREFIX}"
+    - cmake --build serial-build
+    - ctest --test-dir serial-build --output-on-failure
+
 outputs:
   - name: tecio
     files:
@@ -37,21 +52,6 @@ outputs:
         - boost-cpp >=1.69.0
       run:
         - boost-cpp >=1.69.0
-    test:
-      requires:
-        - cmake >=3.10
-      commands:
-        - test -f "${PREFIX}/lib/libtecio.a"  # [unix]
-        - test -f "${PREFIX}/include/tecio/TECIO.h"  # [unix]
-        - test -f "${PREFIX}/lib/cmake/tecio/tecioConfig.cmake"  # [unix]
-        - |
-          TEST_DIR="$(mktemp -d)/tecio-find-test"
-          mkdir -p "$TEST_DIR"
-          printf '%s\n' \
-            'cmake_minimum_required(VERSION 3.10)' \
-            'project(tecio_find_package_test LANGUAGES CXX)' \
-            'find_package(tecio CONFIG REQUIRED)' > "$TEST_DIR/CMakeLists.txt"
-          cmake -S "$TEST_DIR" -B "$TEST_DIR/build" -DCMAKE_PREFIX_PATH="$PREFIX"
 
   - name: tecio-mpi
     files:

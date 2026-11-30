@@ -1,0 +1,30 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -51,7 +51,5 @@
+ if (Boost_FOUND)
+-    target_include_directories(amgcl SYSTEM INTERFACE
+-        ${Boost_INCLUDE_DIRS}
+-        )
++    target_link_libraries(amgcl INTERFACE Boost::boost)
+ else()
+     target_compile_definitions(amgcl INTERFACE AMGCL_NO_BOOST)
+ endif()
+@@ -299,5 +297,5 @@
+     configure_file(
+         "${CMAKE_CURRENT_SOURCE_DIR}/cmake/amgcl-config.cmake.in"
+         "${CMAKE_CURRENT_BINARY_DIR}/cmake/amgcl-config.cmake"
+-        COPYONLY
++        @ONLY
+         )
+diff --git a/cmake/amgcl-config.cmake.in b/cmake/amgcl-config.cmake.in
+--- a/cmake/amgcl-config.cmake.in
++++ b/cmake/amgcl-config.cmake.in
+@@ -15,2 +15,7 @@
++if (@Boost_FOUND@)
++    include(CMakeFindDependencyMacro)
++    find_dependency(Boost)
++endif()
++
+ include("${CMAKE_CURRENT_LIST_DIR}/amgcl-targets.cmake")
+ message(STATUS "Found amgcl")
