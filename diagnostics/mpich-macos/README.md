@@ -50,22 +50,46 @@ for scenario in control hypre tecio; do
 done
 ```
 
-Activate and run each scenario separately so that one failure does not prevent another scenario from running.
-A nonzero exit status means that scenario failed.
+Activate and run each scenario separately.
+Each block captures and prints the diagnostic's status so that an expected failure does not exit a shell with `set -e` enabled.
+A nonzero status means that the scenario failed.
+The activated environment and `work_dir` remain available for the troubleshooting retry.
+Disable nounset during Conda activation because the compiler hooks read unset backup variables, then restore it before the diagnostic.
 
 ```bash
+set +u
 conda activate "$work_dir/env-control"
-bash diagnostics/mpich-macos/run.sh control "$work_dir/build-control"
+set -u
+if bash diagnostics/mpich-macos/run.sh control "$work_dir/build-control"; then
+	control_status=0
+else
+	control_status=$?
+fi
+printf 'control baseline status=%s\n' "$control_status"
 ```
 
 ```bash
+set +u
 conda activate "$work_dir/env-hypre"
-bash diagnostics/mpich-macos/run.sh hypre "$work_dir/build-hypre"
+set -u
+if bash diagnostics/mpich-macos/run.sh hypre "$work_dir/build-hypre"; then
+	hypre_status=0
+else
+	hypre_status=$?
+fi
+printf 'hypre baseline status=%s\n' "$hypre_status"
 ```
 
 ```bash
+set +u
 conda activate "$work_dir/env-tecio"
-bash diagnostics/mpich-macos/run.sh tecio "$work_dir/build-tecio"
+set -u
+if bash diagnostics/mpich-macos/run.sh tecio "$work_dir/build-tecio"; then
+	tecio_status=0
+else
+	tecio_status=$?
+fi
+printf 'tecio baseline status=%s\n' "$tecio_status"
 ```
 
 For an optional process-scoped TCP retry of the local finalization failure, see [Troubleshooting](troubleshooting.md).
