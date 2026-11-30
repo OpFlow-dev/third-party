@@ -1,0 +1,78 @@
+{% set enable_mpi = "ON" if mpi != "nompi" else "OFF" %}
+{% set enable_openmp = "ON" if openmp == "on" else "OFF" %}
+{% set mpich_version = "4.3.2" %}
+{% set openmpi_version = "5.0.8" %}
+
+package:
+  name: hypre
+  version: 2.33.0
+
+source:
+  # Pin the OpFlow snapshot that contains the exact vendored HYPRE 2.33.0 tree.
+  url: https://codeload.github.com/OpFlow-dev/OpFlow/tar.gz/e63f8d646104c589a86bd17604f251ace352b296
+  fn: opflow-e63f8d646104c589a86bd17604f251ace352b296.tar.gz
+  sha256: c2642877a0c8e5e1401c65bf6f48e16b1f01e1995d8d6b4d4d98392eb7b797a9
+
+build:
+  number: 0
+  string: mpi_{{ mpi }}_openmp_{{ openmp }}_h{{ PKG_HASH }}_{{ PKG_BUILDNUM }}
+  skip: true  # [win]
+  script: |
+    cmake -S "${SRC_DIR}/external/hypre/src" -B build ${CMAKE_ARGS:-} \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
+      -DBUILD_SHARED_LIBS=ON \
+      -DHYPRE_ENABLE_SINGLE=OFF \
+      -DHYPRE_ENABLE_MPI={{ enable_mpi }} \
+      -DHYPRE_ENABLE_OPENMP={{ enable_openmp }}
+    cmake --build build --parallel "${CPU_COUNT:-1}"
+    cmake --install build
+
+requirements:
+  build:
+    - {{ compiler("c") }}
+    - cmake >=3.21
+    - make
+  host:
+    {% if mpi == "openmpi" %}
+    - openmpi {{ openmpi_version }}
+    {% elif mpi == "mpich" %}
+    - mpich {{ mpich_version }}
+    {% endif %}
+    {% if openmp == "on" %}
+    - llvm-openmp  # [osx]
+    {% endif %}
+  run:
+    {% if mpi == "openmpi" %}
+    - {{ pin_compatible("openmpi", max_pin="x.x") }}
+    {% elif mpi == "mpich" %}
+    - {{ pin_compatible("mpich", max_pin="x.x") }}
+    {% endif %}
+    {% if openmp == "on" %}
+    - llvm-openmp  # [osx]
+    {% endif %}
+
+about:
+  home: https://github.com/hypre-space/hypre
+  license: Apache-2.0 OR MIT
+  license_file:
+    - external/hypre/LICENSE-APACHE
+    - external/hypre/LICENSE-MIT
+  summary: HYPRE sparse linear solver library from OpFlow's vendored 2.33.0 source.
+
+test:
+  requires:
+    - {{ compiler("c") }}
+    - {{ compiler("cxx") }}
+    - cmake >=3.21
+    - make
+  files:
+    - test/CMakeLists.txt
+    - test/run-fac.sh
+  source_files:
+    - external/hypre/src/test/sstruct_fac.c
+    - external/hypre/src/test/TEST_fac/3lev.in
+  commands:
+    - test -f "${PREFIX}/lib/libHYPRE.so"  # [linux]
+    - test -f "${PREFIX}/lib/libHYPRE.dylib"  # [osx]
+    - bash test/run-fac.sh {{ enable_mpi }} {{ enable_openmp }}

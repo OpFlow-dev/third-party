@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/hypre-ci.yml
       - hypre/recipe/**
+      - hypre/recipe-2.33/**
   push:
     branches:
       - master
@@ -12,6 +13,7 @@ on:
     paths:
       - .github/workflows/hypre-ci.yml
       - hypre/recipe/**
+      - hypre/recipe-2.33/**
   workflow_dispatch:
 
 permissions:
@@ -23,11 +25,14 @@ concurrency:
 
 jobs:
   build:
-    name: build (${{ matrix.os }} | mpi=${{ matrix.mpi }}, openmp=${{ matrix.openmp }})
+    name: build (${{ matrix.os }} | mpi=${{ matrix.mpi }}, openmp=${{ matrix.openmp }}${{ matrix.recipe == 'recipe-2.33' && ' | hypre 2.33.0' || '' }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        recipe:
+          - recipe
+          - recipe-2.33
         os:
           - ubuntu-latest
           - macos-latest
@@ -62,9 +67,18 @@ jobs:
         run: |
           set -euo pipefail
           variant_json=$(printf '{"mpi":["%s"],"openmp":["%s"]}' "${{ matrix.mpi }}" "${{ matrix.openmp }}")
-          conda build hypre/recipe \
+          conda build "hypre/${{ matrix.recipe }}" \
             -m hypre/recipe/conda_build_config.yaml \
             --variants "${variant_json}" \
             --channel conda-forge \
             --override-channels \
+            --no-anaconda-upload \
             --output-folder "${{ runner.temp }}/conda-bld"
+
+      - name: Store HYPRE 2.33.0 package
+        if: matrix.recipe == 'recipe-2.33'
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: hypre-2.33.0-${{ matrix.os }}-mpi_${{ matrix.mpi }}-openmp_${{ matrix.openmp }}
+          path: ${{ runner.temp }}/conda-bld/*/hypre-2.33.0-*.conda
+          if-no-files-found: error
