@@ -6,6 +6,8 @@ source:
   git_url: https://github.com/ddemidov/amgcl.git
   git_rev: 1.4.5
   git_submodules: false
+  patches:
+    - relocatable-boost.patch
 
 build:
   number: 0
@@ -23,19 +25,17 @@ requirements:
     - boost-cpp
 
 test:
+  files:
+    - test/CMakeLists.txt
+    - test/solve.cpp
   requires:
+    - {{ compiler('cxx') }}
     - cmake >=3.18,<4
+    - make  # [unix]
   commands:
-    - test -f "$PREFIX/share/amgcl/cmake/amgcl-config.cmake"
-    - test -f "$PREFIX/include/amgcl/amg.hpp"
-    - |
-      TEST_DIR="$(mktemp -d)/amgcl-find-test"
-      mkdir -p "$TEST_DIR"
-      printf '%s\n' \
-        'cmake_minimum_required(VERSION 3.5)' \
-        'project(amgcl_find_package_test LANGUAGES CXX)' \
-        'find_package(amgcl REQUIRED)' > "$TEST_DIR/CMakeLists.txt"
-      cmake -S "$TEST_DIR" -B "$TEST_DIR/build" -DCMAKE_PREFIX_PATH="$PREFIX"
+    - cmake -S test -B test-build -DCMAKE_PREFIX_PATH="$PREFIX"
+    - cmake --build test-build
+    - (cd test-build && ctest --output-on-failure)
 
 about:
   home: https://github.com/ddemidov/amgcl
