@@ -75,6 +75,11 @@ jobs:
             --no-anaconda-upload \
             --output-folder "${{ runner.temp }}/conda-bld"
 
+      - name: Verify HYPRE 2.33.0 Linux glibc compatibility
+        if: runner.os == 'Linux' && matrix.recipe == 'recipe-2.33'
+        shell: bash -el {0}
+        run: python hypre/recipe-2.33/test/verify-glibc.py "${{ runner.temp }}"/conda-bld/linux-64/hypre-2.33.0-*.conda
+
       - name: Store HYPRE 2.33.0 package
         if: matrix.recipe == 'recipe-2.33'
         uses: actions/upload-artifact@v4.6.2

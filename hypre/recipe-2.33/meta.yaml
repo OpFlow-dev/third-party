@@ -32,6 +32,7 @@ build:
 requirements:
   build:
     - {{ compiler("c") }}
+    - {{ stdlib("c") }}  # [linux]
     - cmake >=3.21
     - make
   host:
@@ -65,6 +66,7 @@ test:
   requires:
     - {{ compiler("c") }}
     - {{ compiler("cxx") }}
+    - {{ stdlib("c") }}  # [linux]
     - cmake >=3.21
     - make
   files:
