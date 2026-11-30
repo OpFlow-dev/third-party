@@ -68,6 +68,8 @@ conda activate "$work_dir/env-tecio"
 bash diagnostics/mpich-macos/run.sh tecio "$work_dir/build-tecio"
 ```
 
+For an optional process-scoped TCP retry of the local finalization failure, see [Troubleshooting](troubleshooting.md).
+
 ## Run on GitHub Actions
 
 The [workflow](../../.github/workflows/mpich-macos-diagnostic.yml) runs on pull requests that change this diagnostic or its workflow.
