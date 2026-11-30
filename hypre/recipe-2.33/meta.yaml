@@ -22,6 +22,7 @@ build:
       -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
       -DBUILD_SHARED_LIBS=ON \
+      -DCMAKE_C_STANDARD_LIBRARIES=-lm \  # [linux]
       -DHYPRE_ENABLE_SINGLE=OFF \
       -DHYPRE_ENABLE_MPI={{ enable_mpi }} \
       -DHYPRE_ENABLE_OPENMP={{ enable_openmp }}
@@ -75,4 +76,8 @@ test:
   commands:
     - test -f "${PREFIX}/lib/libHYPRE.so"  # [linux]
     - test -f "${PREFIX}/lib/libHYPRE.dylib"  # [osx]
+    {% if mpi == "mpich" %}
+    # The local two-rank test needs only shared memory and TCP transports.
+    - export UCX_TLS=self,sm,tcp  # [linux]
+    {% endif %}
     - bash test/run-fac.sh {{ enable_mpi }} {{ enable_openmp }}
