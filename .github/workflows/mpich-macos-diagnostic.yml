@@ -59,8 +59,9 @@ jobs:
         env:
           SCENARIO: ${{ matrix.scenario }}
         run: |
-          set -euo pipefail
+          set -eo pipefail
           conda activate "${RUNNER_TEMP}/env-${SCENARIO}"
+          set -u
           bash diagnostics/mpich-macos/run.sh "$SCENARIO" "${RUNNER_TEMP}/mpich-${SCENARIO}"
       - name: Upload raw diagnostic evidence
         if: always()
