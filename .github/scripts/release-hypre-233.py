@@ -91,9 +91,7 @@ def select_artifacts(run_id, default_branch, repository_id):
             require(len(steps) == 1 and steps[0]["conclusion"] == "success", f"Job {job['id']} did not complete {step_name}")
 
         name = f"hypre-{VERSION}-macos-latest-mpi_{mpi}-openmp_{omp}"
-        matches = [artifact for artifact in artifacts if artifact["name"] == name]
-        require(len(matches) == 1, f"Expected exactly one artifact named {name}")
-        artifact = matches[0]
+        artifact = artifact_for_job(job, artifacts, name)
         origin = artifact["workflow_run"]
         require(
             not artifact["expired"]
@@ -107,6 +105,24 @@ def select_artifacts(run_id, default_branch, repository_id):
         selected.append(artifact)
 
     return selected
+
+
+def artifact_for_job(job, artifacts, name):
+    matches = [artifact for artifact in artifacts if artifact["name"] == name]
+    require(matches, f"Missing artifact {name}")
+    if len(matches) == 1:
+        return matches[0]
+
+    # upload-artifact v4 logs the exact artifact ID. Use that ID when a retry
+    # leaves artifacts with the same name in more than one attempt.
+    logs = github(f"jobs/{job['id']}/logs").decode("utf-8", errors="replace")
+    pattern = rf"Artifact {re.escape(name)} has been successfully uploaded! Final size is \d+ bytes\. Artifact ID is (\d+)\b"
+    ids = set(re.findall(pattern, logs))
+    require(len(ids) == 1, f"Expected one uploaded artifact ID for job {job['id']} ({name})")
+    artifact_id = int(ids.pop())
+    selected = [artifact for artifact in matches if artifact["id"] == artifact_id]
+    require(len(selected) == 1, f"Artifact {artifact_id} for job {job['id']} is missing or ambiguous")
+    return selected[0]
 
 
 def expected_build(filename, mpi, omp):
