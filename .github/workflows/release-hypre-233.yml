@@ -1,0 +1,66 @@
+name: Release HYPRE 2.33
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: Run ID of the default-branch hypre CI push build
+        required: true
+        type: string
+      publish:
+        description: Upload the verified archives to opflow-dev/main
+        default: false
+        required: true
+        type: boolean
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: release-hypre-233
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'OpFlow-dev/third-party' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Miniconda
+        uses: conda-incubator/setup-miniconda@v3.3.0
+        with:
+          auto-activate: true
+          activate-environment: base
+          channels: conda-forge
+          channel-priority: strict
+          conda-remove-defaults: "true"
+          miniconda-version: py311_25.11.1-1
+
+      - name: Verify source run, Conda archives, and publication plan
+        shell: bash -el {0}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: python .github/scripts/release-hypre-233.py prepare
+
+      - name: Install Anaconda client
+        if: inputs.publish
+        shell: bash -el {0}
+        run: conda install -y anaconda-client=1.14.1
+
+      - name: Upload and verify public archive hashes
+        if: inputs.publish
+        shell: bash -el {0}
+        env:
+          ANACONDA_API_TOKEN: ${{ secrets.ANACONDA_API_TOKEN }}
+          ANACONDA_CLIENT_FORCE_STANDALONE: "1"
+        run: python .github/scripts/release-hypre-233.py publish
